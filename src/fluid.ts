@@ -7,10 +7,10 @@ export interface DFBO { read: FBO; write: FBO; swap(): void }
 // Ink colors: optical absorption per RGB channel (Beer-Lambert), so thin ink is a tint and
 // thick ink goes dark. Order: iron-gall, indigo, sepia, vermilion.
 export const INKS = [
-  { id: 'iron', name: 'Iron-gall', abs: [1.05, 1.02, 0.86], bead: [0.07, 0.08, 0.12], css: '#16181f' },
-  { id: 'indigo', name: 'Indigo', abs: [1.55, 0.98, 0.30], bead: [0.12, 0.16, 0.42], css: '#243a8a' },
-  { id: 'sepia', name: 'Sepia', abs: [0.50, 0.95, 1.55], bead: [0.36, 0.20, 0.09], css: '#7a4a24' },
-  { id: 'vermilion', name: 'Vermilion', abs: [0.10, 1.12, 1.55], bead: [0.80, 0.20, 0.12], css: '#d8452c' },
+  { id: 'iron', name: 'Iron-gall', note: 'blue-black, deepens as it dries', abs: [1.05, 1.02, 0.86], bead: [0.07, 0.08, 0.12], css: '#16181f' },
+  { id: 'indigo', name: 'Indigo', note: 'the old dye of sailors and scribes', abs: [1.55, 0.98, 0.30], bead: [0.12, 0.16, 0.42], css: '#243a8a' },
+  { id: 'sepia', name: 'Sepia', note: 'warm brown, from cuttlefish ink', abs: [0.50, 0.95, 1.55], bead: [0.36, 0.20, 0.09], css: '#7a4a24' },
+  { id: 'vermilion', name: 'Vermilion', note: 'the red of seals and marginalia', abs: [0.10, 1.12, 1.55], bead: [0.80, 0.20, 0.12], css: '#d8452c' },
 ] as const;
 
 class Prog {
@@ -76,7 +76,7 @@ export class Fluid {
   canvas: HTMLCanvasElement;
   aspect: number;
   simW = 0; simH = 0; dyeW = 0; dyeH = 0;
-  params: FluidParams = { gravity: 0.17, vorticity: 22, diffusion: 0.12, advect: 1, velDamp: 0.22, dyeDecay: 0.010, jacobi: 20, wobble: 0 };
+  params: FluidParams = { gravity: 0.42, vorticity: 22, diffusion: 0.04, advect: 1, velDamp: 0.22, dyeDecay: 0.010, jacobi: 20, wobble: 0 };
   gather = { amount: 0, force: 0, target: 2.6 };
   time = 0;
   vel!: DFBO; dye!: DFBO; pred!: FBO; pressure!: DFBO; div!: FBO; curl!: FBO;
@@ -295,10 +295,10 @@ export class Fluid {
 
   /** Impact of one bead: ink blob, a short jet below it, and a push downward. x in 0..1, y near the top. */
   drop(x: number, ink: number, amount = 1, scale = 1, y = 0.992) {
-    const a = [0, 0, 0, 0]; a[ink] = 1.5 * amount;
+    const a = [0, 0, 0, 0]; a[ink] = 3.0 * amount;
     this.splatDye(x, y, 0.017 * scale, a);
-    const b = [0, 0, 0, 0]; b[ink] = 0.8 * amount;
+    const b = [0, 0, 0, 0]; b[ink] = 1.7 * amount;
     this.splatDye(x, y - 0.030 * scale, 0.011 * scale, b);
-    this.splatVel(x, y - 0.012 * scale, 0.034 * scale, 0, -0.95 * Math.sqrt(amount));
+    this.splatVel(x, y - 0.012 * scale, 0.034 * scale, 0, -1.3 * Math.sqrt(amount));
   }
 }

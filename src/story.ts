@@ -43,7 +43,7 @@ function initLab() {
   [rC, rS, rV].forEach((r) => r.addEventListener('input', () => { apply(); if (RM) bake(); }));
   apply();
   const aspect = () => canvas.width / canvas.height;
-  const dropAt = (x: number, y: number, ink: number) => fluid.drop(x, ink, 1.15, 1.5, y);
+  const dropAt = (x: number, y: number, ink: number) => fluid.drop(x, ink, 1.9, 1.5, y);
   let inkI = 0, touched = false, last = 0, vis = false;
   const rnd = () => Math.random();
   const randomDrop = () => { inkI = [0, 1, 3, 2, 1][Math.floor(rnd() * 5)]; dropAt(0.2 + rnd() * 0.6, 0.78 + rnd() * 0.16, inkI); };
@@ -112,14 +112,14 @@ async function initGallery() {
     let fluid: Fluid;
     try { fluid = new Fluid(cv, { aspect: 1, simH: 120, dyeH: W, preserve: true }); } catch { return; }
     const g = new Gatherer(fluid, 0.2);
-    g.maxLines = 3; g.box = { x: 0.07, y: 0.17, w: 0.86, h: 0.58 };
+    g.maxLines = 4; g.box = { x: 0.06, y: 0.14, w: 0.88, h: 0.66 };
     const toURL = () => new Promise<string>((res) => cv.toBlob((b) => res(URL.createObjectURL(b!)), 'image/jpeg', 0.92));
     for (let i = 0; i < PLATES.length; i++) {
       const { aspect } = PLATES[i], p = POEMS[i];
       const H = Math.round(W / aspect);
       cv.width = W; cv.height = H;
       fluid.setAspect(aspect); fluid.setQuality(120, H);
-      fluid.params = { ...fluid.params, gravity: 0.17 * p.bleed, vorticity: 6, diffusion: 0.03, advect: 1, velDamp: 0.2, dyeDecay: 0, wobble: 0 };
+      fluid.params = { ...fluid.params, gravity: 0.2 * p.bleed, vorticity: 6, diffusion: 0.03, advect: 1, velDamp: 0.2, dyeDecay: 0, wobble: 0 };
       const letters: Letter[] = paint(p.text, p.ink);
       g.build(letters, 1200);
       // crisp: the line as written
@@ -127,7 +127,7 @@ async function initGallery() {
       const crisp = await toURL();
       // bled: the same ink, released into water for a moment
       fluid.clear(); fluid.stampMask(2.3);
-      const steps = Math.round(40 * p.bleed);
+      const steps = Math.round(34 * p.bleed);
       for (let s = 0; s < steps; s++) fluid.step(1 / 60);
       fluid.renderDish({ vig: 0.22 });
       const bled = await toURL();

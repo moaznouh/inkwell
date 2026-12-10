@@ -264,18 +264,17 @@ void main(){
   vec2 sq = (p - vec2(cx + uTank.z * 0.05, bottomY + 9.0)) / vec2(uTank.z * 0.60, 20.0);
   float sh = exp(-dot(sq, sq) * 1.7);
   col *= 1.0 - 0.20 * sh * onTable;
-  vec2 cq = (p - vec2(cx + uTank.z * 0.30, bottomY + 26.0)) / vec2(uTank.z * 0.30, 22.0);
-  float cmask = exp(-dot(cq, cq) * 1.3) * onTable;
-  // tint of the light that passed through the water: average ink along a column
+  vec2 cq = (p - vec2(cx + uTank.z * 0.26, bottomY + 24.0)) / vec2(uTank.z * 0.26, 16.0);
+  float cmask = exp(-dot(cq, cq) * 1.6) * onTable;
   vec3 tau = vec3(0.0);
   for (int i = 0; i < 6; i++){
     vec2 cuv = vec2(0.62 + 0.08 * float(i - 3) * 0.3, 0.12 + 0.15 * float(i));
     vec4 dd = texture(uDye, cuv);
     tau += uAbs[0] * dd.x + uAbs[1] * dd.y + uAbs[2] * dd.z + uAbs[3] * dd.w;
   }
-  vec3 ltint = exp(-tau * 0.28);
-  float cn = vnoise(p * 0.045 + vec2(uTime * 0.05, 0.0)) * 0.6 + vnoise(p * 0.11 - vec2(0.0, uTime * 0.04)) * 0.4;
-  col += mix(vec3(0.045), ltint, 0.55) * 0.13 * cmask * (0.35 + 0.9 * cn);
+  vec3 ltint = exp(-tau * 0.22);
+  float cn = vnoise(p * vec2(0.03, 0.09) + vec2(uTime * 0.05, 0.0));
+  col += mix(vec3(0.06), ltint, 0.6) * 0.10 * cmask * (0.7 + 0.5 * cn);
 
   // tank geometry
   vec2 c = p - vec2(cx, uTank.y + uTank.w * 0.5);
@@ -323,9 +322,20 @@ void main(){
   float surf = smoothstep(6.0, 0.0, d1);
   water = mix(water, vec3(0.975, 0.985, 0.99), 0.40 * surf * smoothstep(-1.0, 0.5, d1));
   water *= 1.0 - 0.10 * exp(-abs(d1 - 1.0) / 1.2);
+  // the box has depth: back edges of the glass, and the water's top face seen from slightly above
+  float bx0 = uWater.x + 14.0, bx1 = uWater.z - 14.0, bTop = sy - 11.0, bBot = uWater.w - 13.0;
+  float inBack = step(bx0, p.x) * step(p.x, bx1);
+  float vline = (exp(-pow((p.x - bx0) / 1.1, 2.0)) + exp(-pow((p.x - bx1) / 1.1, 2.0))) * step(bTop, p.y) * step(p.y, bBot);
+  water = mix(water, water * 0.93 + vec3(0.04), vline * 0.8);
+  float hline = exp(-pow((p.y - bBot) / 1.1, 2.0)) * inBack;
+  water = mix(water, water * 0.94 + vec3(0.05), hline * 0.8);
   vec3 air = col * vec3(0.992, 0.996, 0.998);
   float inWater = (1.0 - smoothstep(-0.6, 0.6, dInner)) * smoothstep(-0.8, 0.8, d1);
   vec3 inside = mix(air, water, inWater);
+  float tf = smoothstep(bTop - 0.6, bTop + 0.6, p.y) * (1.0 - smoothstep(sy - 0.4, sy + 0.4, p.y)) * inBack;
+  vec3 topCol = mix(vec3(0.905, 0.955, 0.972), vec3(0.965, 0.985, 0.99), smoothstep(bTop, sy, p.y));
+  inside = mix(inside, topCol, tf * 0.92);
+  inside += exp(-pow((p.y - bTop) / 1.0, 2.0)) * inBack * vec3(0.10);
 
   // glass front reflection (window streaks)
   float rx = (p.x - uTank.x) / uTank.z;

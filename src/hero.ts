@@ -1,3 +1,4 @@
+import { gsap } from 'gsap';
 import { Fluid, INKS } from './fluid';
 import { Gatherer } from './gather';
 import { Letter, loadFonts, DISPLAY } from './text';
@@ -8,10 +9,10 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COARSE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 // quality tiers: sim grid height, ink grid height, max device pixel ratio
 const TIERS = [
-  { sim: 150, dye: 620, dpr: 2 },
-  { sim: 124, dye: 520, dpr: 1.5 },
-  { sim: 100, dye: 400, dpr: 1.25 },
-  { sim: 76, dye: 300, dpr: 1 },
+  { sim: 150, dye: 620, dpr: 2, k: 1, rs: 1 },
+  { sim: 124, dye: 520, dpr: 1.5, k: 0.8, rs: 1 },
+  { sim: 100, dye: 400, dpr: 1.25, k: 0.62, rs: 0.75 },
+  { sim: 76, dye: 300, dpr: 1, k: 0.46, rs: 0.55 },
 ];
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 
@@ -32,7 +33,7 @@ export async function initHero(): Promise<HeroApi> {
     const h = hero.getBoundingClientRect(), t = tankEl.getBoundingClientRect();
     rect.css = [h.width, h.height];
     rect.tank = [t.left - h.left, t.top - h.top, t.width, t.height];
-    rect.wallT = Math.max(7, Math.min(11, t.width * 0.012)); rect.baseT = Math.max(14, Math.min(24, t.height * 0.04));
+    rect.wallT = Math.max(8, Math.min(13, t.width * 0.011)); rect.baseT = Math.max(14, Math.min(24, t.height * 0.04));
     const air = COARSE ? 0.17 : 0.2;
     rect.water = [rect.tank[0] + rect.wallT, rect.tank[1] + rect.tank[3] * air, rect.tank[0] + rect.tank[2] - rect.wallT, rect.tank[1] + rect.tank[3] - rect.baseT];
     return (rect.water[2] - rect.water[0]) / (rect.water[3] - rect.water[1]);
@@ -47,18 +48,18 @@ export async function initHero(): Promise<HeroApi> {
   }
   api.fluid = fluid;
   const gatherer = new Gatherer(fluid);
-  fluid.params.gravity = 0.17;
+  fluid.params.gravity = 0.42; fluid.params.dyeDecay = 0.028;
 
   let dpr = 1;
   const resize = () => {
     const a = measure();
-    dpr = Math.min(devicePixelRatio || 1, TIERS[tier].dpr);
+    dpr = Math.min(devicePixelRatio || 1, TIERS[tier].dpr) * TIERS[tier].rs;
     const w = Math.round(rect.css[0] * dpr), h = Math.round(rect.css[1] * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     // keep the grid's cell size close to constant when the tank changes shape
     fluid.setAspect(a);
     const waterH = rect.water[3] - rect.water[1];
-    fluid.setQuality(TIERS[tier].sim, Math.min(TIERS[tier].dye, Math.max(200, waterH * dpr)));
+    fluid.setQuality(TIERS[tier].sim, Math.min(TIERS[tier].dye, Math.max(200, waterH * dpr)) * TIERS[tier].k);
   };
 
   // ---------- state ----------
@@ -159,6 +160,7 @@ export async function initHero(): Promise<HeroApi> {
     ink = i;
     document.documentElement.style.setProperty('--pen', INKS[i].css);
     document.querySelectorAll<HTMLButtonElement>('[data-ink]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.ink! === i)));
+    const nm = document.getElementById('inkName'); if (nm) nm.innerHTML = `<b>${INKS[i].name}</b> <span>${INKS[i].note}</span>`;
   };
   document.querySelectorAll<HTMLButtonElement>('[data-ink]').forEach((b) => {
     b.addEventListener('click', () => { setInk(+b.dataset.ink!); noteTouched(); input.focus({ preventScroll: true }); });
@@ -241,6 +243,20 @@ export async function initHero(): Promise<HeroApi> {
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { gatherer.release(); }
   });
+
+  // ---------- pointer ring (desktop only) ----------
+  if (matchMedia('(hover:hover) and (pointer:fine)').matches && !RM) {
+    const ring = document.createElement('div'); ring.className = 'ring'; ring.innerHTML = '<span>Click to gather</span>'; ring.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(ring);
+    const lbl = ring.firstElementChild as HTMLElement;
+    const rx = gsap.quickTo(ring, 'x', { duration: 0.28, ease: 'power3.out' }), ry = gsap.quickTo(ring, 'y', { duration: 0.28, ease: 'power3.out' });
+    let placed = false;
+    hit.addEventListener('pointermove', (e) => { if (!placed) { gsap.set(ring, { x: e.clientX, y: e.clientY }); placed = true; } rx(e.clientX); ry(e.clientY); });
+    hit.addEventListener('pointerenter', () => ring.classList.add('on'));
+    hit.addEventListener('pointerleave', () => { ring.classList.remove('on', 'down'); placed = false; });
+    hit.addEventListener('pointerdown', () => { ring.classList.add('down'); lbl.textContent = 'Stirring'; });
+    addEventListener('pointerup', () => { ring.classList.remove('down'); lbl.textContent = 'Click to gather'; });
+  }
 
   // ---------- keep ----------
   const keep = () => {
@@ -328,7 +344,7 @@ export async function initHero(): Promise<HeroApi> {
   const changeTier = (t: number) => { tier = t; resize(); };
   const adapt = (f: number) => {
     fpsHist.push(f); if (fpsHist.length > 30) fpsHist.shift();
-    if (f < 46) { low++; high = 0; } else if (f > 57) { high++; low = 0; } else { low = 0; high = 0; }
+    if (f < 28) { low += 2; high = 0; } else if (f < 46) { low++; high = 0; } else if (f > 57) { high++; low = 0; } else { low = 0; high = 0; }
     if (low >= 2 && tier < TIERS.length - 1) { changeTier(tier + 1); low = 0; }
     else if (high >= 9 && tier > startTier) { changeTier(tier - 1); high = 0; }
   };
