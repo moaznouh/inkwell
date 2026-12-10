@@ -1,0 +1,16 @@
+import { launch, URL } from './lib.mjs';
+const b = await launch();
+const pg = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const errs = [];
+pg.on('console', (m) => { if (['error','warning'].includes(m.type())) errs.push(m.type()+': '+m.text()); });
+pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+await pg.goto(URL, { waitUntil: 'networkidle' });
+await pg.waitForTimeout(500);
+await pg.screenshot({ path: '/tmp/iw-0.png' });
+await pg.waitForTimeout(3500);
+await pg.screenshot({ path: '/tmp/iw-1.png' });
+await pg.waitForTimeout(4500);
+await pg.screenshot({ path: '/tmp/iw-2.png' });
+console.log(JSON.stringify(await pg.evaluate(() => window.__inkwell?.stats())));
+console.log(errs.join('\n') || 'no console errors');
+await b.close();

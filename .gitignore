@@ -1,0 +1,6 @@
+node_modules
+dist
+recording/*.mp4
+recording/raw/
+recording/*.webm
+.DS_Store
