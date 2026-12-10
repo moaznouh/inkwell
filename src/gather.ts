@@ -16,11 +16,12 @@ export class Gatherer {
   constructor(public fluid: Fluid, private baseDamp = 0.22) { this.g0 = fluid.params.gravity; this.v0 = fluid.params.vorticity; this.d0 = fluid.params.diffusion; }
   private calm(k: number) { const p = this.fluid.params; p.gravity = this.g0 * (1 - 0.94 * k); p.vorticity = this.v0 * (1 - 0.9 * k); p.diffusion = this.d0 * (1 - k); p.advect = 1 - 0.9 * k * k; }
 
+  maxLines = 3;
   build(letters: Letter[], maxW = 1400) {
     const f = this.fluid;
     const W = Math.round(Math.min(maxW, Math.max(f.dyeW, 640)));
     const H = Math.round(W / f.aspect);
-    this.layout = layoutLetters(letters, W, H, this.box);
+    this.layout = layoutLetters(letters, W, H, this.box, this.maxLines);
     drawMask(this.layout, this.a, this.b);
     f.setMask(this.a, this.b);
     return this.layout;
@@ -31,6 +32,7 @@ export class Gatherer {
     this.phase = 'in'; this.t = 0;
     return true;
   }
+  reset() { this.phase = 'idle'; const f = this.fluid; f.gather.amount = 0; f.gather.force = 0; f.params.wobble = 0; f.params.velDamp = this.baseDamp; this.calm(0); }
   release() { if (this.phase === 'in' || this.phase === 'hold') { this.phase = 'out'; this.t = 0; } }
   get active() { return this.phase !== 'idle'; }
   /** Hold a still frame of the gathered sentence (used for reduced motion). */

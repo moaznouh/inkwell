@@ -23,7 +23,7 @@
 
 <main>
 <section class="hero" id="write" aria-label="Write in water">
-  <img id="poster" class="poster" src="/poster.jpg" alt="" width="1440" height="900" decoding="async" />
+  <picture><source media="(max-width:720px)" srcset="/poster-m.jpg" /><img id="poster" class="poster" src="/poster.jpg" alt="" width="1440" height="900" decoding="async" /></picture>
   <canvas id="water" aria-hidden="true"></canvas>
   <div class="tank" id="tank" aria-hidden="true"></div>
   <div class="tank-hit" id="tankHit" aria-hidden="true"></div>
@@ -44,7 +44,7 @@
           <button type="button" role="radio" data-ink="3" aria-checked="false" aria-label="Vermilion" title="Vermilion"><i style="--c:#d8452c"></i></button>
         </div>
         <button type="button" class="pill solid" id="gatherBtn">Gather</button>
-        <button type="button" class="pill" id="keepBtn">Keep a still</button>
+        <span class="br" aria-hidden="true"></span><button type="button" class="pill" id="keepBtn">Keep a still</button>
         <button type="button" class="pill quiet" id="freshBtn">Fresh water</button>
       </div>
       <p class="hint"><span class="pointer-hint">Click the glass to gather the ink. Drag to stir.</span><span class="touch-hint">Tap the glass to gather the ink. Drag to stir.</span></p>

@@ -1,0 +1,15 @@
+import { launch, URL } from './lib.mjs';
+const b = await launch();
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const pg = await ctx.newPage();
+const errs = [];
+pg.on('console', (m) => { if (['error','warning'].includes(m.type())) errs.push(m.type()+': '+m.text()); });
+pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+await pg.goto(URL, { waitUntil: 'networkidle' });
+await pg.waitForTimeout(4500);
+await pg.screenshot({ path: '/tmp/iw-m0.png' });
+await pg.waitForTimeout(4500);
+await pg.screenshot({ path: '/tmp/iw-m1.png' });
+console.log(JSON.stringify(await pg.evaluate(() => window.__inkwell.stats())));
+console.log(errs.join('\n') || 'no console errors');
+await b.close();

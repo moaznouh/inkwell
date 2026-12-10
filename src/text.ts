@@ -9,7 +9,7 @@ const meas = document.createElement('canvas').getContext('2d')!;
 export const fontOf = (s: number) => `italic 400 ${s}px ${DISPLAY}, 'Iowan Old Style', Georgia, serif`;
 
 /** Fit the letters inside box (fractions of W,H). Largest size that wraps to at most 3 lines. */
-export function layoutLetters(letters: Letter[], W: number, H: number, box = { x: 0.05, y: 0.2, w: 0.9, h: 0.62 }): Layout {
+export function layoutLetters(letters: Letter[], W: number, H: number, box = { x: 0.05, y: 0.2, w: 0.9, h: 0.62 }, maxLines = 3): Layout {
   const text = letters.map((l) => l.ch).join('');
   const bw = W * box.w, bh = H * box.h;
   let size = Math.min(bh * 0.62, bw * 0.34);
@@ -35,7 +35,7 @@ export function layoutLetters(letters: Letter[], W: number, H: number, box = { x
   for (let i = 0; i < 60; i++) {
     const r = wrap(size);
     lines = r.out;
-    if (r.ok && r.out.length <= 3 && r.out.length * size * 1.12 <= bh) break;
+    if (r.ok && r.out.length <= maxLines && r.out.length * size * 1.12 <= bh) break;
     size *= 0.93;
   }
   const lh = size * 1.12;

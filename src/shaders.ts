@@ -239,7 +239,7 @@ float sdBox(vec2 p, vec2 b, vec4 r){
   vec2 q = abs(p) - b + r.x;
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x;
 }
-float horizonY(){ return uTank.y + uTank.w * 0.80; }
+float horizonY(){ return uTank.y + uTank.w * 0.86; }
 vec3 bg(vec2 p){
   float hz = horizonY();
   vec3 wall = vec3(0.957, 0.945, 0.918);
@@ -306,6 +306,16 @@ void main(){
   vec3 wt = mix(vec3(0.935, 0.965, 0.975), vec3(0.835, 0.90, 0.935), pow(depth, 0.75));
   vec3 water = behind * wt;
   water += vec3(0.020, 0.030, 0.034) * (1.0 - depth) * 0.6;
+  // window light slanting through the water, and a faint caustic web on the floor
+  float q = p.x * 0.88 - p.y * 0.48;
+  float shaft = pow(vnoise(vec2(q * 0.010, uTime * 0.035)), 2.2) * (1.0 - depth * 0.7);
+  water += vec3(0.95, 0.99, 1.0) * shaft * 0.085;
+  float rn = vnoise(p * 0.045 + vec2(uTime * 0.07, -uTime * 0.05)) + 0.5 * vnoise(p * 0.11 - vec2(uTime * 0.06, 0.0));
+  float web = pow(1.0 - abs(rn - 0.78), 4.0) * smoothstep(0.7, 1.0, depth);
+  water += vec3(0.9, 0.97, 1.0) * web * 0.045;
+  // glass tints the water near the walls
+  float wdist = min(p.x - uWater.x, uWater.z - p.x);
+  water *= 1.0 - 0.07 * smoothstep(34.0, 0.0, wdist) * vec3(1.0, 0.7, 0.8);
   water *= T;
   // scattering: thin ink also lifts a little milky light, which keeps plumes soft
   water += (1.0 - T) * vec3(0.012, 0.014, 0.018) * (1.0 - depth * 0.5);

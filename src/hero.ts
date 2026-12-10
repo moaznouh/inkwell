@@ -1,6 +1,6 @@
 import { Fluid, INKS } from './fluid';
 import { Gatherer } from './gather';
-import { Letter, layoutLetters, loadFonts, DISPLAY } from './text';
+import { Letter, loadFonts, DISPLAY } from './text';
 import { audio } from './audio';
 import { POEMS, paint } from './poems';
 
@@ -8,10 +8,10 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COARSE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 // quality tiers: sim grid height, ink grid height, max device pixel ratio
 const TIERS = [
-  { sim: 150, dye: 520, dpr: 2 },
-  { sim: 124, dye: 430, dpr: 1.5 },
-  { sim: 100, dye: 350, dpr: 1.25 },
-  { sim: 76, dye: 270, dpr: 1 },
+  { sim: 150, dye: 620, dpr: 2 },
+  { sim: 124, dye: 520, dpr: 1.5 },
+  { sim: 100, dye: 400, dpr: 1.25 },
+  { sim: 76, dye: 300, dpr: 1 },
 ];
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 
@@ -75,10 +75,10 @@ export async function initHero(): Promise<HeroApi> {
 
   // ---------- surface waves ----------
   const N = 256;
-  const wh = new Float32Array(N), wvv = new Float32Array(N), wout = new Float32Array(N);
+  const wtmp = new Float32Array(N), wh = new Float32Array(N), wvv = new Float32Array(N), wout = new Float32Array(N);
   const kick = (x01: number, amp: number) => {
     const c = x01 * (N - 1);
-    for (let i = Math.max(0, Math.floor(c - 7)); i <= Math.min(N - 1, Math.ceil(c + 7)); i++) wvv[i] -= amp * Math.exp(-((i - c) ** 2) / 9);
+    for (let i = Math.max(0, Math.floor(c - 16)); i <= Math.min(N - 1, Math.ceil(c + 16)); i++) wvv[i] -= amp * 0.55 * Math.exp(-((i - c) ** 2) / 38);
   };
   const stepWaves = (dt: number) => {
     const sub = 4, h = dt / sub;
@@ -88,24 +88,34 @@ export async function initHero(): Promise<HeroApi> {
         wvv[i] += (16000 * (l + r - 2 * wh[i]) - 2.2 * wvv[i]) * h;
       }
       for (let i = 0; i < N; i++) wh[i] += wvv[i] * h;
+      for (let i = 1; i < N - 1; i++) wtmp[i] = wh[i] + 0.22 * (wh[i - 1] + wh[i + 1] - 2 * wh[i]);
+      for (let i = 1; i < N - 1; i++) wh[i] = wtmp[i];
     }
     for (let i = 0; i < N; i++) wout[i] = Math.max(-7, Math.min(7, wh[i]));
   };
 
-  // ---------- layout of the current sentence ----------
-  const dropLayout = () => {
-    const W = 1000, H = Math.round(1000 / fluid.aspect);
-    return layoutLetters(letters.length ? letters : [{ ch: ' ', ink: 0 }], W, H, gatherer.box);
+  // Drop positions march left to right across the surface as you type, wrapping like lines of
+  // handwriting. The gather later re-forms the sentence centred, so the ink has to travel.
+  const mctx = document.createElement('canvas').getContext('2d')!;
+  const dropXs = (list: Letter[]) => {
+    mctx.font = `italic 400 100px ${DISPLAY}, Georgia, serif`;
+    const em = 0.056, xs: number[] = [];
+    let x = 0.07;
+    for (const l of list) {
+      const w = (mctx.measureText(l.ch).width / 100) * em;
+      if (x + w > 0.95) x = 0.07;
+      xs.push(x + w / 2); x += w;
+    }
+    return xs;
   };
   const enqueue = (from: number, gap: number, startAt: number) => {
-    const lay = dropLayout();
+    const xs = dropXs(letters);
     let k = 0;
     for (let i = from; i < letters.length; i++) {
       const l = letters[i];
       if (!l.ch.trim()) continue;
-      const g = lay.glyphs[i];
-      const x01 = Math.min(0.97, Math.max(0.03, (g.x + g.w / 2) / lay.W + (Math.random() - 0.5) * 0.006));
-      const amount = Math.max(0.8, Math.min(1.5, 0.7 + 1.0 * (g.w / lay.size)));
+      const x01 = Math.min(0.97, Math.max(0.03, xs[i] + (Math.random() - 0.5) * 0.008));
+      const amount = Math.max(0.85, Math.min(1.45, 0.75 + 1.6 * (mctx.measureText(l.ch).width / 100)));
       queue.push({ at: startAt + k * gap, x01, ink: l.ink, amount, ch: l.ch });
       k++;
     }
@@ -119,8 +129,7 @@ export async function initHero(): Promise<HeroApi> {
 
   /** Run the sim ahead without drawing so the first frame already has ink in the water. */
   const preroll = (list: Letter[], seconds: number, liveTail: number) => {
-    const old = letters; letters = list;
-    const lay = dropLayout(); letters = old;
+    const xs = dropXs(list);
     const n = list.length - liveTail;
     const times: { t: number; i: number }[] = [];
     let k = 0;
@@ -132,8 +141,7 @@ export async function initHero(): Promise<HeroApi> {
       while (ti < times.length && times[ti].t <= t) {
         const i = times[ti].i; ti++;
         if (i >= n) continue;
-        const g = lay.glyphs[i];
-        impact((g.x + g.w / 2) / lay.W, list[i].ink, Math.max(0.8, Math.min(1.5, 0.7 + g.w / lay.size)), list[i].ch, true);
+        impact(xs[i], list[i].ink, 1.1, list[i].ch, true);
       }
       fluid.step(1 / 60);
       stepWaves(1 / 60);
@@ -149,7 +157,7 @@ export async function initHero(): Promise<HeroApi> {
   // ---------- input ----------
   const setInk = (i: number) => {
     ink = i;
-    document.documentElement.style.setProperty('--ink', INKS[i].css);
+    document.documentElement.style.setProperty('--pen', INKS[i].css);
     document.querySelectorAll<HTMLButtonElement>('[data-ink]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.ink! === i)));
   };
   document.querySelectorAll<HTMLButtonElement>('[data-ink]').forEach((b) => {
@@ -190,7 +198,7 @@ export async function initHero(): Promise<HeroApi> {
   $('#gatherBtn').addEventListener('click', () => { noteTouched(); doGather(); });
   $('#freshBtn').addEventListener('click', () => {
     noteTouched();
-    fluid.clear(); queue.length = 0; beads.length = 0; gatherer.phase = 'idle'; fluid.gather.amount = 0; fluid.params.wobble = 0;
+    fluid.clear(); queue.length = 0; beads.length = 0; gatherer.reset();
     letters = []; prev = ''; input.value = ''; demo = false;
     if (RM) renderOnce();
     input.focus({ preventScroll: true });
@@ -284,7 +292,7 @@ export async function initHero(): Promise<HeroApi> {
   // ---------- reduced motion: static stills ----------
   let stillTimer = 0, crisp = false;
   const bake = () => {
-    fluid.clear(); gatherer.phase = 'idle'; fluid.gather.amount = 0; wh.fill(0); wvv.fill(0);
+    fluid.clear(); gatherer.reset(); wh.fill(0); wvv.fill(0);
     crisp = false;
     if (letters.some((l) => l.ch.trim())) preroll(letters, 3.4, 0);
     wh.fill(0); wvv.fill(0); stepWaves(0.016);
@@ -365,15 +373,16 @@ export async function initHero(): Promise<HeroApi> {
     return api;
   }
   void first;
-  preroll(letters, 3.0, 4);
+  preroll(letters, 4.6, 4);
   // the last letters are still falling when the page opens
-  const lay = dropLayout();
-  let k = 0;
-  for (let i = letters.length - 4; i < letters.length; i++) {
-    if (!letters[i].ch.trim()) continue;
-    const g = lay.glyphs[i];
-    queue.push({ at: performance.now() / 1000 + 0.02 + k * 0.11, x01: (g.x + g.w / 2) / lay.W, ink: letters[i].ink, amount: 1.1, ch: letters[i].ch });
-    k++;
+  {
+    const xs = dropXs(letters);
+    let k = 0;
+    for (let i = letters.length - 4; i < letters.length; i++) {
+      if (!letters[i].ch.trim()) continue;
+      queue.push({ at: performance.now() / 1000 + 0.02 + k * 0.11, x01: xs[i], ink: letters[i].ink, amount: 1.1, ch: letters[i].ch });
+      k++;
+    }
   }
   requestAnimationFrame((t) => { last = t; frame(t); });
   hero.classList.add('ready');
