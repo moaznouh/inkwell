@@ -13,6 +13,15 @@ const sBtn = document.getElementById('soundBtn')!, sLbl = document.getElementByI
 const paintSound = () => { sBtn.setAttribute('aria-checked', String(audio.on)); sLbl.textContent = audio.on ? 'Sound on' : 'Sound off'; };
 sBtn.addEventListener('click', async () => { await audio.set(!audio.on); paintSound(); if (audio.on) audio.plink('a', 0.9); });
 paintSound();
+// a saved "on" is honored only after the first real gesture (browsers keep audio locked until then)
+if (audio.remembered) {
+  const once = (e: Event) => {
+    removeEventListener('pointerdown', once, true); removeEventListener('keydown', once, true);
+    if ((e.target as HTMLElement | null)?.closest?.('#soundBtn')) return;
+    audio.set(true).then(paintSound);
+  };
+  addEventListener('pointerdown', once, true); addEventListener('keydown', once, true);
+}
 
 const hero = await initHero();
 (window as any).__hero = hero;

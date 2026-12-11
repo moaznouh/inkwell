@@ -1,3 +1,4 @@
+import { audio } from './audio';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
@@ -46,7 +47,7 @@ function initLab() {
   const dropAt = (x: number, y: number, ink: number) => fluid.drop(x, ink, 1.9, 1.5, y);
   let inkI = 0, touched = false, last = 0, vis = false;
   const rnd = () => Math.random();
-  const randomDrop = () => { inkI = [0, 1, 3, 2, 1][Math.floor(rnd() * 5)]; dropAt(0.2 + rnd() * 0.6, 0.78 + rnd() * 0.16, inkI); };
+  const randomDrop = () => { inkI = [0, 1, 3, 2, 1][Math.floor(rnd() * 5)]; const x = 0.2 + rnd() * 0.6; dropAt(x, 0.78 + rnd() * 0.16, inkI); if (touched && vis) audio.plink(String.fromCharCode(97 + Math.floor(x * 26)), 0.9); };
   const bake = () => { fluid.clear(); randomDrop(); for (let i = 0; i < 100; i++) fluid.step(1 / 60); fluid.renderDish({ vig: 0.18, paper: [0.972, 0.965, 0.94] }); };
   $('#labDrop').addEventListener('click', () => { touched = true; if (RM) { bake(); return; } randomDrop(); });
   $('#labClear').addEventListener('click', () => { touched = true; fluid.clear(); if (RM) fluid.renderDish({ vig: 0.18, paper: [0.972, 0.965, 0.94] }); });
@@ -60,11 +61,12 @@ function initLab() {
     down.moved += Math.hypot(dx, dy);
     const h = canvas.getBoundingClientRect();
     const k = 55 / Math.max(8, 16);
+    audio.stir(Math.hypot(dx, dy) * 14);
     fluid.splatVel(Math.min(1, Math.max(0, p.x)), Math.min(1, Math.max(0, p.y)), 0.07, (dx * aspect() / (h.width / h.height)) * k * 6, dy * k * 6);
     down.x = p.x; down.y = p.y;
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (down && down.moved < 0.02 && performance.now() - down.t < 450) { const p = uv(e); inkI = (inkI + 1) % 4; dropAt(Math.min(0.96, Math.max(0.04, p.x)), Math.min(0.97, Math.max(0.2, p.y)), inkI); if (RM) { for (let i = 0; i < 80; i++) fluid.step(1 / 60); fluid.renderDish({ vig: 0.18, paper: [0.972, 0.965, 0.94] }); } }
+    if (down && down.moved < 0.02 && performance.now() - down.t < 450) { const p = uv(e); inkI = (inkI + 1) % 4; dropAt(Math.min(0.96, Math.max(0.04, p.x)), Math.min(0.97, Math.max(0.2, p.y)), inkI); audio.plink(String.fromCharCode(97 + Math.floor(p.x * 25)), 1); if (RM) { for (let i = 0; i < 80; i++) fluid.step(1 / 60); fluid.renderDish({ vig: 0.18, paper: [0.972, 0.965, 0.94] }); } }
     down = null;
   });
   canvas.addEventListener('pointercancel', () => { down = null; });
@@ -97,7 +99,7 @@ async function initGallery() {
     f.className = `plate ${pl.cls}`; f.tabIndex = 0; f.setAttribute('role', 'button'); f.setAttribute('aria-pressed', 'false');
     f.setAttribute('aria-label', `${p.text}, ${p.by}. Press to gather the ink into the line.`);
     f.innerHTML = `<div class="img" style="aspect-ratio:${pl.aspect}"><div class="skel"></div><img class="bled" alt="" decoding="async" /><img class="crisp" alt="${p.text}" decoding="async" /></div><figcaption><b>${p.text}</b><span>${p.by}, ${p.src}</span></figcaption>`;
-    const toggle = () => { const on = f.classList.toggle('on'); f.setAttribute('aria-pressed', String(on)); };
+    const toggle = () => { const on = f.classList.toggle('on'); f.setAttribute('aria-pressed', String(on)); audio.plate(on); };
     f.addEventListener('click', toggle);
     f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     wrap.appendChild(f); figs.push(f);

@@ -229,6 +229,7 @@ export async function initHero(): Promise<HeroApi> {
       if (m > cap) { vx *= cap / m; vy *= cap / m; }
       const ux = (p.x - rect.water[0]) / wW, uy = 1 - (p.y - rect.water[1]) / wH;
       fluid.splatVel(Math.min(1, Math.max(0, ux)), Math.min(1, Math.max(0, uy)), 0.055, vx * 0.9, vy * 0.9);
+      audio.stir(m / cap);
       if (p.y < rect.water[1] + wH * 0.25) kick(Math.min(1, Math.max(0, ux)), Math.min(30, m * 14));
     }
     down.px = p.x; down.py = p.y; down.pt = now;
@@ -260,6 +261,7 @@ export async function initHero(): Promise<HeroApi> {
 
   // ---------- keep ----------
   const keep = () => {
+    audio.paper();
     draw();
     const dp = canvas.width / rect.css[0];
     const mx = 36, top = 40;
