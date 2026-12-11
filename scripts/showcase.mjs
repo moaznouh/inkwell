@@ -11,6 +11,7 @@ export default async function (p, h) {
     addEventListener('pointerdown', () => (c.style.transform = 'scale(.7)'));
     addEventListener('pointerup', () => (c.style.transform = 'scale(1)'));
   });
+  await p.waitForTimeout(1600); // let the headline finish rising so frame 0 is composed
   h.mark();
   const t = Date.now(); const at = async (s) => { const w = s * 1000 - (Date.now() - t); if (w > 0) await p.waitForTimeout(w); };
   const box = await p.locator('#tankHit').boundingBox();
